@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<title>Glide L/D</title>
+<style>
+:root{--bg:#000;--fg:#fff;--dim:#9aa3a8;--g:#2bff6a;--a:#ffc400;--r:#ff3b3b;--line:#2a2a2a}
+body.day{--bg:#fff;--fg:#000;--dim:#333;--g:#007a28;--a:#a86a00;--r:#d00000;--line:#bbb}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:Roboto,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#fields{flex:1 1 auto;display:flex;flex-direction:column;min-height:0;min-width:0}
+.row{flex:1 1 0;min-height:0;container-type:size;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:3cqw;border-bottom:2px solid var(--line);padding:0 3cqw 0 5cqw;position:relative;--c:var(--dim)}
+.row::before{content:"";position:absolute;left:0;top:10%;bottom:10%;width:max(6px,1.8cqw);background:var(--c)}
+.row.g{--c:var(--g)}.row.a{--c:var(--a)}.row.r{--c:var(--r)}
+.info{min-width:0;display:flex;flex-direction:column;gap:3cqh}
+.name{font-size:min(24cqh,8.5cqw);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
+.sub{font-size:min(19cqh,7cqw);color:var(--dim);display:flex;align-items:center;gap:2.5cqw;white-space:nowrap;font-variant-numeric:tabular-nums}
+.arr{font-size:min(15cqh,5.5cqw);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.arrow{display:inline-block;color:var(--fg);transition:transform .6s}
+.num{font-size:min(82cqh,40cqw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:var(--c);letter-spacing:-.03em;text-align:right}
+#status{flex:0 0 22%;display:flex;border-top:3px solid var(--fg);position:relative;min-height:0}
+#app.l1 #status{flex-basis:32%}
+#app.l5 #status{flex-basis:17%}
+.stat{flex:1 1 0;min-width:0;container-type:size;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.stat+.stat{border-left:2px solid var(--line)}
+.lbl{font-size:min(15cqh,9cqw);color:var(--dim);font-weight:700;letter-spacing:.08em}
+.val{font-size:min(64cqh,32cqw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums}
+.val.up{color:var(--g)}
+@media (orientation:landscape){
+  #app{flex-direction:row}
+  #status,#app.l1 #status,#app.l5 #status{flex:0 0 30%;flex-direction:column;border-top:0;border-left:3px solid var(--fg)}
+  .stat+.stat{border-left:0;border-top:2px solid var(--line)}
+}
+#banner{position:fixed;top:env(safe-area-inset-top);left:50%;transform:translateX(-50%);background:var(--r);color:#fff;font-weight:800;font-size:18px;padding:4px 14px;border-radius:0 0 10px 10px;pointer-events:none;display:none;z-index:5}
+#gear{position:absolute;right:6px;bottom:6px;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:var(--dim);font-size:26px;opacity:.6;z-index:4}
+#wl{position:absolute;left:8px;bottom:8px;font-size:12px;color:var(--a);display:none}
+#start,#settings{position:fixed;inset:0;background:var(--bg);z-index:10}
+#start{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;text-align:center;padding:24px}
+#start h1{margin:0;font-size:34px}
+#start p{margin:0;color:var(--dim);font-size:16px;max-width:340px}
+.big{font-size:28px;font-weight:800;padding:22px 60px;border-radius:16px;border:0;background:var(--g);color:#000}
+#settings{overflow-y:auto;padding:16px 16px 60px;display:none;font-size:18px}
+#settings h2{margin:6px 0 14px}
+.set{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.set small{display:block;color:var(--dim);font-size:13px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.seg button,.btn{font-size:17px;padding:10px 14px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--fg);min-width:48px}
+.seg button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.set input[type=number]{width:96px;font-size:20px;padding:8px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--fg);text-align:center}
+.btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#close{position:sticky;top:0;float:right;font-size:20px;font-weight:800;background:var(--fg);color:var(--bg);border:0;border-radius:10px;padding:10px 18px}
+#info{color:var(--dim);font-size:14px;margin-top:14px;line-height:1.5}
+</style>
+</head>
+<body>
+<div id="app" class="l3">
+  <div id="fields"></div>
+  <div id="status">
+    <div class="stat"><div class="lbl" id="altLbl">ALT m</div><div class="val" id="alt">----</div></div>
+    <div class="stat"><div class="lbl" id="cldLbl">L/D</div><div class="val" id="cld">--</div></div>
+    <button id="gear" aria-label="Settings">⚙</button>
+    <div id="wl">screen may sleep</div>
+  </div>
+</div>
+<div id="banner"></div>
+
+<div id="start">
+  <h1>Glide L/D</h1>
+  <p id="startInfo"></p>
+  <button class="big" id="go">START</button>
+  <p>Keeps the screen on, goes fullscreen and starts GPS.</p>
+</div>
+
+<div id="settings">
+  <button id="close">DONE</button>
+  <h2>Settings</h2>
+  <div class="set"><div>Layout<small>How many fields to show</small></div><div class="seg" data-k="layout"><button data-v="1">1</button><button data-v="3">3</button><button data-v="5">5</button></div></div>
+  <div class="set"><div>Order<small>Ahead: row 1 = easiest field, rest = fields in front of you</small></div><div class="seg" data-k="sort"><button data-v="near">Nearest</button><button data-v="easy">Easiest</button><button data-v="ahead">Ahead</button></div></div>
+  <div class="set"><div>Altitude unit</div><div class="seg" data-k="unit"><button data-v="m">m</button><button data-v="ft">ft</button></div></div>
+  <div class="set"><div>Arrival margin (m AGL)<small>Height you want left over the field</small></div><input type="number" data-k="margin" min="0" step="10"></div>
+  <div class="set"><div>Green when required L/D ≤</div><input type="number" data-k="green" min="1" step="1"></div>
+  <div class="set"><div>Amber when required L/D ≤<small>Above this: red</small></div><input type="number" data-k="amber" min="1" step="1"></div>
+  <div class="set"><div>Current L/D averaging (s)</div><input type="number" data-k="win" min="10" max="120" step="5"></div>
+  <div class="set"><div>Show arrival height<small>Height over field if you glide at the green L/D</small></div><div class="seg" data-k="showArr"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
+  <div class="set"><div>Fields<small>Landable = CUP style 2–5</small></div><div class="seg" data-k="landOnly"><button data-v="1">Landable</button><button data-v="0">All</button></div></div>
+  <div class="set"><div>Theme<small>Day = black on white, for strong sun</small></div><div class="seg" data-k="theme"><button data-v="dark">Night</button><button data-v="day">Day</button></div></div>
+  <div class="set"><div>GPS altitude offset (m)<small>Added to GPS altitude</small></div><input type="number" data-k="offset" step="1"></div>
+  <div class="btns">
+    <button class="btn" id="calib">Calibrate on ground at nearest field</button>
+    <button class="btn" id="loadCup">Load .CUP file</button>
+    <button class="btn" id="resetCup">Use built-in file</button>
+    <button class="btn" id="demo">Demo flight: OFF</button>
+  </div>
+  <input type="file" id="cupFile" accept=".cup,.CUP,text/plain,*/*" hidden>
+  <div id="info"></div>
+</div>
+
+<script>
+const DEFAULT_CUP_NAME = 'ISRAEL_1.CUP';
+const DEFAULT_CUP = `name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc
+"Rahat,0,,3123.421N,03445.663E,,,,,,
+"amazia",,,3132.317N,03454.233E,298.7m,2,360,0.0m,,
+"bet-kama",,,3127.800N,03443.333E,204.2m,2,360,0.0m,,
+"Dvira",Dvira,,3124.767N,03449.517E,320.0m,1,,,,
+"emek-ela",,,3140.717N,03459.333E,292.6m,2,360,0.0m,,
+"kedma",,,3141.883N,03446.167E,91.4m,2,360,0.0m,,
+"sansana",,,3122.017N,03452.783E,438.9m,2,360,0.0m,,
+"beit-guvrin",,,3135.667N,03452.667E,280.4m,2,360,0.0m,,
+"Arad Airstrip",011,,3113.850N,03511.350E,579.1m,5,360,0.0m,,
+"Arad field",,,3115.333N,03509.117E,499.9m,2,360,0.0m,,
+"Bsheva E",,,3113.417N,03450.533E,298.7m,2,360,0.0m,,
+"metzada",,,3119.550N,03523.283E,-365.8m,2,360,0.0m,,
+"omer",omer,,3116.967N,03451.067E,365.8m,2,350,299.9m,"122.500",
+"SHOKET",,,3118.450N,03454.017E,353.6m,2,360,0.0m,,
+"bet_shemesh",bet_shemesh,IL,3145.167N,03458.564E,365.8m,1,,,,
+"Big Dune",Big Dune,IL,3107.483N,03422.683E,108.2m,3,27,1200.0m,,
+"dimona",dimona,,3103.650N,03500.650E,548.6m,2,318,1000.0m,"124.500",
+"Ein_yahv",ein_yahv,,3037.283N,03512.183E,-53.9m,2,9,1200.0m,"121.000",
+"M Sade",Mashabim,,3058.017N,03443.883E,350.5m,1,,,,
+"mitzpe R",,,3039.033N,03448.400E,762.0m,2,360,0.0m,,
+"Meishar",,,3024.543N,03456.280E,380.0m,2,360,0.0m,,
+"Zihor",,,3016.302N,03503.010E,260.0m,2,360,0.0m,,
+"Shitim",,,3009.273N,03501.100E,290.0m,2,360,0.0m,,
+"nevatim",,,3111.533N,03456.283E,365.8m,3,360,0.0m,,
+"Revivim",,,3104.083N,03442.050E,259.1m,2,360,0.0m,,
+"Sde Boker",012,,3051.500N,03448.167E,469.4m,5,360,0.0m,,
+"Shivta",,,3056.533N,03439.850E,304.8m,3,360,0.0m,,
+"Nitzana",,,3051.493N,03426.240E,259.8m,3,360,0.0m,,
+"Yeruham",Yeruham,,3100.067N,03455.833E,479.1m,3,79,182.9m,,
+"z_negev",z_hanegev,,3103.700N,03451.033E,396.2m,2,319,499.9m,"124.500",
+"zin",,,3049.600N,03503.983E,106.7m,3,360,0.0m,,
+"Gvulot",Gvulot,IL,3112.667N,03428.000E,137.2m,1,,,,
+"Kziot Junction",Kziot,,3054.250N,03427.050E,231.0m,17,,,,
+"Megido",001,IL,3235.883N,03514.083E,60.0m,5,270,2000.1m,"128.6","Airstrip"
+"Sde Teyman Airstrip",010,,3117.283N,03443.383E,199.9m,4,139,1040.0m,"122.50","Airstrip"
+"Hatzeva",,,3045.367N,03516.567E,-152.4m,3,360,0.0m,,
+"Tzofar",,,3032.983N,03511.433E,-9.1m,3,360,0.0m,,
+"Paran",,,3022.183N,03509.433E,91.4m,5,360,0.0m,,
+"Ramat Hovav",,,3109.640N,03444.731E,257.0m,2,360,0.0m,,"Dirt strip next to Ramat Hovav"
+"Kziot East",,,3055.255N,03432.414E,304.0m,3,360,0.0m,,"Marginal outlanding between Ashalim and Nitzana"
+-----Related Tasks-----`;
+
+const $ = id => document.getElementById(id);
+const DEF = {layout:'3', sort:'near', unit:'m', margin:250, green:20, amber:30, win:30, showArr:'1', landOnly:'1', theme:'dark', offset:0};
+const S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('ld_settings') || '{}'));
+const save = () => localStorage.setItem('ld_settings', JSON.stringify(S));
+
+/* ---------- CUP parsing ---------- */
+function splitCsv(line){
+  if ((line.match(/"/g) || []).length % 2) return line.replace(/"/g, '').split(',');
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++){
+    const c = line[i];
+    if (c === '"'){ if (q && line[i+1] === '"'){ cur += '"'; i++; } else q = !q; }
+    else if (c === ',' && !q){ out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur); return out;
+}
+function parseCoord(s, isLat){
+  s = (s || '').trim(); if (s.length < 4) return NaN;
+  const h = s.slice(-1).toUpperCase(), n = s.slice(0, -1), dd = isLat ? 2 : 3;
+  let v = parseInt(n.slice(0, dd), 10) + parseFloat(n.slice(dd)) / 60;
+  return (h === 'S' || h === 'W') ? -v : v;
+}
+function parseElev(s){
+  s = (s || '').trim().toLowerCase(); const v = parseFloat(s);
+  if (isNaN(v)) return 0; return s.endsWith('ft') ? v * 0.3048 : v;
+}
+function parseCup(text){
+  const wps = [];
+  for (const raw of text.split(/\r?\n/)){
+    const line = raw.trim(); if (!line) continue;
+    if (/^-+\s*related tasks/i.test(line)) break;
+    const f = splitCsv(line);
+    if (f.length < 5 || f[0].trim().toLowerCase() === 'name') continue;
+    const lat = parseCoord(f[3], true), lon = parseCoord(f[4], false);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    wps.push({name: f[0].trim(), lat, lon, elev: parseElev(f[5]), style: parseInt(f[6], 10) || 0});
+  }
+  return wps;
+}
+let cupName = localStorage.getItem('ld_cupName') || DEFAULT_CUP_NAME;
+let WPS = parseCup(localStorage.getItem('ld_cup') || DEFAULT_CUP);
+const landable = w => w.style >= 2 && w.style <= 5;
+
+/* ---------- geo ---------- */
+const RAD = Math.PI / 180, R = 6371000;
+function dist(a1, o1, a2, o2){
+  const dA = (a2 - a1) * RAD, dO = (o2 - o1) * RAD;
+  const x = Math.sin(dA/2)**2 + Math.cos(a1*RAD) * Math.cos(a2*RAD) * Math.sin(dO/2)**2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+function brg(a1, o1, a2, o2){
+  const y = Math.sin((o2-o1)*RAD) * Math.cos(a2*RAD);
+  const x = Math.cos(a1*RAD)*Math.sin(a2*RAD) - Math.sin(a1*RAD)*Math.cos(a2*RAD)*Math.cos((o2-o1)*RAD);
+  return (Math.atan2(y, x) / RAD + 360) % 360;
+}
+const relAng = a => ((a + 540) % 360) - 180;
+
+/* ---------- GPS state ---------- */
+let buf = [], last = null, lastRawAlt = null, track = null, gs = 0;
+function onFix(lat, lon, rawAlt, heading, speed, t){
+  lastRawAlt = rawAlt;
+  const alt = rawAlt == null ? null : rawAlt + Number(S.offset || 0);
+  last = {lat, lon, alt, t};
+  buf.push(last);
+  while (buf.length && t - buf[0].t > 180000) buf.shift();
+  // ground speed and track: prefer GPS values, else derive from ~4 s ago
+  let ref = null;
+  for (let i = buf.length - 1; i >= 0; i--) if (t - buf[i].t >= 4000){ ref = buf[i]; break; }
+  if (speed != null && !isNaN(speed)) gs = speed;
+  else if (ref) gs = dist(ref.lat, ref.lon, lat, lon) / ((t - ref.t) / 1000);
+  if (heading != null && !isNaN(heading) && gs > 3) track = heading;
+  else if (ref && dist(ref.lat, ref.lon, lat, lon) > 20) track = brg(ref.lat, ref.lon, lat, lon);
+  else if (gs < 2) track = null;
+  render();
+}
+
+let watchId = null;
+function startGps(){
+  if (!('geolocation' in navigator)){ banner('NO GPS SUPPORT'); return; }
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  watchId = navigator.geolocation.watchPosition(
+    p => { if (!demoOn) onFix(p.coords.latitude, p.coords.longitude, p.coords.altitude, p.coords.heading, p.coords.speed, p.timestamp || Date.now()); },
+    e => { gpsErr = e.code === 1 ? 'GPS PERMISSION DENIED' : 'GPS ERROR'; render(); },
+    {enableHighAccuracy: true, maximumAge: 0, timeout: 30000});
+}
+let gpsErr = null;
+
+/* ---------- demo flight (for testing on the ground) ---------- */
+let demoOn = false, demoTimer = null, sim = null;
+function demoStep(){
+  const dt = 1; sim.t += dt;
+  const phase = sim.t % 150;
+  if (phase > 110){ sim.trk = (sim.trk + 14) % 360; sim.alt += 2.2 * dt; sim.v = 24; }
+  else { if (phase < 1) sim.trk = sim.base; sim.alt -= 0.95 * dt; sim.v = 30; }
+  const d = sim.v * dt, b = sim.trk * RAD;
+  sim.lat += (d * Math.cos(b)) / R / RAD;
+  sim.lon += (d * Math.sin(b)) / (R * Math.cos(sim.lat * RAD)) / RAD;
+  onFix(sim.lat, sim.lon, sim.alt + (Math.random() - .5) * 6, sim.trk, sim.v, Date.now());
+}
+function setDemo(on){
+  demoOn = on; clearInterval(demoTimer); buf = []; last = null; track = null;
+  $('demo').textContent = 'Demo flight: ' + (on ? 'ON' : 'OFF');
+  if (on){ sim = {lat: 31.30, lon: 34.70, alt: 1500, trk: 100, base: 100, v: 30, t: 0}; demoTimer = setInterval(demoStep, 1000); }
+  render();
+}
+
+/* ---------- wake lock / fullscreen ---------- */
+let wl = null;
+async function lockScreen(){
+  try {
+    if ('wakeLock' in navigator && document.visibilityState === 'visible' && !wl){
+      wl = await navigator.wakeLock.request('screen');
+      wl.addEventListener('release', () => { wl = null; updWl(); });
+    }
+  } catch (e) { wl = null; }
+  updWl();
+}
+const updWl = () => { $('wl').style.display = (started && !wl) ? 'block' : 'none'; };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && started) lockScreen(); });
+
+let started = false;
+$('go').onclick = async () => {
+  started = true;
+  try { await document.documentElement.requestFullscreen({navigationUI: 'hide'}); } catch (e) {}
+  await lockScreen();
+  startGps();
+  $('start').style.display = 'none';
+  render();
+};
+
+/* ---------- rendering ---------- */
+let rows = [];
+function buildRows(){
+  const n = Number(S.layout), f = $('fields');
+  f.innerHTML = ''; rows = [];
+  for (let i = 0; i < n; i++){
+    const el = document.createElement('div'); el.className = 'row';
+    el.innerHTML = '<div class="info"><div class="name"></div><div class="sub"><span class="arrow">▲</span><span class="d"></span></div><div class="arr"></div></div><div class="num">--</div>';
+    f.appendChild(el);
+    rows.push({el, name: el.querySelector('.name'), arrow: el.querySelector('.arrow'), d: el.querySelector('.d'), arr: el.querySelector('.arr'), num: el.querySelector('.num')});
+  }
+  $('app').className = 'l' + n;
+}
+const fmtAlt = m => Math.round(S.unit === 'ft' ? m / 0.3048 : m);
+const fmtDist = m => m < 10000 ? (m / 1000).toFixed(1) : Math.round(m / 1000) + '';
+function banner(txt){ const b = $('banner'); b.textContent = txt || ''; b.style.display = txt ? 'block' : 'none'; }
+
+function currentLD(){
+  if (!last || last.alt == null) return null;
+  const win = Math.max(10, Number(S.win) || 30) * 1000;
+  let old = null;
+  for (const p of buf){ if (last.t - p.t <= win){ old = p; break; } }
+  if (!old || last.t - old.t < Math.min(10000, win * .6) || old.alt == null) return null;
+  const dh = old.alt - last.alt, d = dist(old.lat, old.lon, last.lat, last.lon), secs = (last.t - old.t) / 1000;
+  if (dh <= 2) return {climb: -dh / secs};
+  return {ld: d / dh};
+}
+
+function render(){
+  if (!rows.length) buildRows();
+  const now = Date.now();
+  if (gpsErr && !last) banner(gpsErr);
+  else if (started && !last) banner('WAITING FOR GPS');
+  else if (last && now - last.t > 6000) banner('NO GPS ' + Math.round((now - last.t) / 1000) + 's');
+  else if (last && last.alt == null) banner('NO GPS ALTITUDE');
+  else banner(demoOn ? 'DEMO' : '');
+  $('altLbl').textContent = 'ALT ' + S.unit;
+  $('alt').textContent = last && last.alt != null ? fmtAlt(last.alt) : '----';
+
+  const c = currentLD(), cv = $('cld');
+  cv.classList.remove('up');
+  if (!c){ cv.textContent = '--'; $('cldLbl').textContent = 'L/D'; }
+  else if (c.climb != null){ cv.textContent = (c.climb >= 0 ? '+' : '') + c.climb.toFixed(1); cv.classList.add('up'); $('cldLbl').textContent = 'CLIMB m/s'; }
+  else { cv.textContent = c.ld > 99 ? '99+' : Math.round(c.ld); $('cldLbl').textContent = 'L/D'; }
+
+  if (!last){ rows.forEach(r => { r.el.className = 'row'; r.name.textContent = ''; r.d.textContent = ''; r.arr.textContent = ''; r.num.textContent = '--'; r.arrow.style.visibility = 'hidden'; }); return; }
+
+  const green = Number(S.green), amber = Number(S.amber), margin = Number(S.margin);
+  let list = WPS.filter(w => S.landOnly === '0' || landable(w)).map(w => {
+    const d = dist(last.lat, last.lon, w.lat, w.lon), b = brg(last.lat, last.lon, w.lat, w.lon);
+    const h = last.alt == null ? null : last.alt - w.elev - margin;
+    const req = h == null ? null : (h > 0 ? d / h : Infinity);
+    return {w, d, b, req, arrH: last.alt == null ? null : last.alt - w.elev - d / green};
+  });
+  const byDist = (a, b) => a.d - b.d, byReq = (a, b) => (a.req ?? 1e9) - (b.req ?? 1e9) || a.d - b.d;
+  if (S.sort === 'easy') list.sort(byReq);
+  else if (S.sort === 'ahead' && track != null){
+    const best = [...list].sort(byReq)[0];
+    const rest = list.filter(x => x !== best);
+    const ahead = rest.filter(x => Math.abs(relAng(x.b - track)) <= 60).sort(byDist);
+    const other = rest.filter(x => !ahead.includes(x)).sort(byDist);
+    list = [best, ...ahead, ...other];
+  } else list.sort(byDist);
+
+  rows.forEach((r, i) => {
+    const x = list[i];
+    if (!x){ r.el.className = 'row'; r.name.textContent = ''; r.d.textContent = ''; r.arr.textContent = ''; r.num.textContent = ''; r.arrow.style.visibility = 'hidden'; return; }
+    let cls = 'r', txt;
+    if (x.req == null) { txt = '--'; cls = ''; }
+    else if (!isFinite(x.req)) txt = '✕';
+    else { txt = x.req > 99 ? '99+' : Math.round(x.req); cls = x.req <= green ? 'g' : x.req <= amber ? 'a' : 'r'; }
+    r.el.className = 'row ' + cls;
+    r.num.textContent = txt;
+    r.name.textContent = x.w.name;
+    r.d.textContent = fmtDist(x.d) + ' km';
+    if (track != null){ r.arrow.style.visibility = 'visible'; r.arrow.style.transform = 'rotate(' + relAng(x.b - track) + 'deg)'; }
+    else r.arrow.style.visibility = 'hidden';
+    r.arr.textContent = (S.showArr === '1' && x.arrH != null) ? 'arr ' + (x.arrH >= 0 ? '+' : '') + fmtAlt(x.arrH) + ' ' + S.unit + ' @' + green : '';
+  });
+}
+setInterval(render, 1000);
+
+/* ---------- settings UI ---------- */
+function applyTheme(){
+  document.body.classList.toggle('day', S.theme === 'day');
+  document.querySelector('meta[name=theme-color]').content = S.theme === 'day' ? '#ffffff' : '#000000';
+}
+function syncSettings(){
+  document.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[seg.dataset.k]) === b.dataset.v)));
+  document.querySelectorAll('#settings input[type=number]').forEach(inp => inp.value = S[inp.dataset.k]);
+  const n = WPS.filter(landable).length;
+  $('info').innerHTML = `Waypoint file: <b>${cupName}</b> — ${WPS.length} points, ${n} landable.<br>` +
+    `Big number = required L/D = distance ÷ (altitude − field elevation − arrival margin). ✕ = below margin.<br>` +
+    `Arrow = direction to the field relative to your track. Current L/D is over the ground, so it already includes wind.<br>` +
+    `Screen lock: ${'wakeLock' in navigator ? 'supported' : 'NOT supported in this browser'}.`;
+}
+document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  S[seg.dataset.k] = b.dataset.v; save(); syncSettings(); applyTheme();
+  if (seg.dataset.k === 'layout') buildRows();
+  render();
+}));
+document.querySelectorAll('#settings input[type=number]').forEach(inp => inp.addEventListener('change', () => {
+  const v = parseFloat(inp.value); if (isNaN(v)) return;
+  S[inp.dataset.k] = v; save();
+  if (inp.dataset.k === 'offset' && last && lastRawAlt != null) last.alt = lastRawAlt + v;
+  render();
+}));
+$('gear').onclick = () => { syncSettings(); $('settings').style.display = 'block'; };
+$('close').onclick = () => { $('settings').style.display = 'none'; render(); };
+$('demo').onclick = () => setDemo(!demoOn);
+$('calib').onclick = () => {
+  if (!last || lastRawAlt == null){ alert('No GPS altitude yet.'); return; }
+  const near = WPS.map(w => ({w, d: dist(last.lat, last.lon, w.lat, w.lon)})).sort((a, b) => a.d - b.d)[0];
+  if (!near || near.d > 3000){ alert('No field within 3 km.'); return; }
+  if (!confirm(`Set altitude to ${near.w.name} elevation (${Math.round(near.w.elev)} m)?`)) return;
+  const delta = Math.round(near.w.elev - lastRawAlt) - Number(S.offset || 0);
+  S.offset = Number(S.offset || 0) + delta; save();
+  buf.forEach(p => { if (p.alt != null) p.alt += delta; }); syncSettings(); render();
+};
+$('loadCup').onclick = () => $('cupFile').click();
+$('cupFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const text = await f.text(), w = parseCup(text);
+  if (!w.length){ alert('No waypoints found in this file.'); return; }
+  localStorage.setItem('ld_cup', text); localStorage.setItem('ld_cupName', f.name);
+  WPS = w; cupName = f.name; syncSettings(); render();
+};
+$('resetCup').onclick = () => {
+  localStorage.removeItem('ld_cup'); localStorage.removeItem('ld_cupName');
+  WPS = parseCup(DEFAULT_CUP); cupName = DEFAULT_CUP_NAME; syncSettings(); render();
+};
+
+$('startInfo').textContent = `${cupName}: ${WPS.filter(landable).length} landable fields loaded.`;
+applyTheme(); buildRows(); render();
+
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+</script>
+</body>
+</html>

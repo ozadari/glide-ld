@@ -1,0 +1,164 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Glide L/D - Fields map</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>html,body,#m{margin:0;height:100%;font-family:system-ui,sans-serif}
+.box{background:#fff;padding:8px 10px;border-radius:8px;font-size:13px;line-height:1.6;box-shadow:0 1px 4px #0004}
+.box i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.tools{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.tools button{font-size:15px;font-weight:700;padding:9px 14px;border-radius:8px;border:0;background:#fff;box-shadow:0 1px 4px #0004;cursor:pointer}
+.tools button.on{background:#cf222e;color:#fff}
+#total{font-size:15px;font-weight:700;display:none}
+.leg{background:#000c;color:#fff;border:0;font-weight:700;font-size:12px;box-shadow:none;padding:2px 6px}
+.leg::before{display:none}
+.leaflet-container.measuring{cursor:crosshair}</style></head>
+<body><div id="m"></div><script>
+const DEFAULT_CUP = `name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc
+"Rahat,0,,3123.421N,03445.663E,,,,,,
+"amazia",,,3132.317N,03454.233E,298.7m,2,360,0.0m,,
+"bet-kama",,,3127.800N,03443.333E,204.2m,2,360,0.0m,,
+"Dvira",Dvira,,3124.767N,03449.517E,320.0m,1,,,,
+"emek-ela",,,3140.717N,03459.333E,292.6m,2,360,0.0m,,
+"kedma",,,3141.883N,03446.167E,91.4m,2,360,0.0m,,
+"sansana",,,3122.017N,03452.783E,438.9m,2,360,0.0m,,
+"beit-guvrin",,,3135.667N,03452.667E,280.4m,2,360,0.0m,,
+"Arad Airstrip",011,,3113.850N,03511.350E,579.1m,5,360,0.0m,,
+"Arad field",,,3115.333N,03509.117E,499.9m,2,360,0.0m,,
+"Bsheva E",,,3113.417N,03450.533E,298.7m,2,360,0.0m,,
+"metzada",,,3119.550N,03523.283E,-365.8m,2,360,0.0m,,
+"omer",omer,,3116.967N,03451.067E,365.8m,2,350,299.9m,"122.500",
+"SHOKET",,,3118.450N,03454.017E,353.6m,2,360,0.0m,,
+"bet_shemesh",bet_shemesh,IL,3145.167N,03458.564E,365.8m,1,,,,
+"Big Dune",Big Dune,IL,3107.483N,03422.683E,108.2m,3,27,1200.0m,,
+"dimona",dimona,,3103.650N,03500.650E,548.6m,2,318,1000.0m,"124.500",
+"Ein_yahv",ein_yahv,,3037.283N,03512.183E,-53.9m,2,9,1200.0m,"121.000",
+"M Sade",Mashabim,,3058.017N,03443.883E,350.5m,1,,,,
+"mitzpe R",,,3039.033N,03448.400E,762.0m,2,360,0.0m,,
+"Meishar",,,3024.543N,03456.280E,380.0m,2,360,0.0m,,
+"Zihor",,,3016.302N,03503.010E,260.0m,2,360,0.0m,,
+"Shitim",,,3009.273N,03501.100E,290.0m,2,360,0.0m,,
+"nevatim",,,3111.533N,03456.283E,365.8m,3,360,0.0m,,
+"Revivim",,,3104.083N,03442.050E,259.1m,2,360,0.0m,,
+"Sde Boker",012,,3051.500N,03448.167E,469.4m,5,360,0.0m,,
+"Shivta",,,3056.533N,03439.850E,304.8m,3,360,0.0m,,
+"Nitzana",,,3051.493N,03426.240E,259.8m,3,360,0.0m,,
+"Yeruham",Yeruham,,3100.067N,03455.833E,479.1m,3,79,182.9m,,
+"z_negev",z_hanegev,,3103.700N,03451.033E,396.2m,2,319,499.9m,"124.500",
+"zin",,,3049.600N,03503.983E,106.7m,3,360,0.0m,,
+"Gvulot",Gvulot,IL,3112.667N,03428.000E,137.2m,1,,,,
+"Kziot Junction",Kziot,,3054.250N,03427.050E,231.0m,17,,,,
+"Megido",001,IL,3235.883N,03514.083E,60.0m,5,270,2000.1m,"128.6","Airstrip"
+"Sde Teyman Airstrip",010,,3117.283N,03443.383E,199.9m,4,139,1040.0m,"122.50","Airstrip"
+"Hatzeva",,,3045.367N,03516.567E,-152.4m,3,360,0.0m,,
+"Tzofar",,,3032.983N,03511.433E,-9.1m,3,360,0.0m,,
+"Paran",,,3022.183N,03509.433E,91.4m,5,360,0.0m,,
+"Ramat Hovav",,,3109.640N,03444.731E,257.0m,2,360,0.0m,,"Dirt strip next to Ramat Hovav"
+"Kziot East",,,3055.255N,03432.414E,304.0m,3,360,0.0m,,"Marginal outlanding between Ashalim and Nitzana"
+-----Related Tasks-----`;
+function splitCsv(line){
+  if ((line.match(/"/g) || []).length % 2) return line.replace(/"/g, '').split(',');
+  const out = []; let cur = '', q = false;
+  for (let i = 0; i < line.length; i++){
+    const c = line[i];
+    if (c === '"'){ if (q && line[i+1] === '"'){ cur += '"'; i++; } else q = !q; }
+    else if (c === ',' && !q){ out.push(cur); cur = ''; }
+    else cur += c;
+  }
+  out.push(cur); return out;
+}
+function parseCoord(s, isLat){
+  s = (s || '').trim(); if (s.length < 4) return NaN;
+  const h = s.slice(-1).toUpperCase(), n = s.slice(0, -1), dd = isLat ? 2 : 3;
+  let v = parseInt(n.slice(0, dd), 10) + parseFloat(n.slice(dd)) / 60;
+  return (h === 'S' || h === 'W') ? -v : v;
+}
+function parseElev(s){
+  s = (s || '').trim().toLowerCase(); const v = parseFloat(s);
+  if (isNaN(v)) return 0; return s.endsWith('ft') ? v * 0.3048 : v;
+}
+function parseCup(text){
+  const wps = [];
+  for (const raw of text.split(/\r?\n/)){
+    const line = raw.trim(); if (!line) continue;
+    if (/^-+\s*related tasks/i.test(line)) break;
+    const f = splitCsv(line);
+    if (f.length < 5 || f[0].trim().toLowerCase() === 'name') continue;
+    const lat = parseCoord(f[3], true), lon = parseCoord(f[4], false);
+    if (!isFinite(lat) || !isFinite(lon)) continue;
+    wps.push({name: f[0].trim(), lat, lon, elev: parseElev(f[5]), style: parseInt(f[6], 10) || 0});
+  }
+  return wps;
+}
+const DECL = (() => { try { return Number(JSON.parse(localStorage.getItem('ld_settings')||'{}').decl ?? 5); } catch(e) { return 5; } })();
+const TYPES = {2:['Airfield (grass)','#1a7f37'],3:['Outlanding','#d4a106'],4:['Gliding site','#0969da'],5:['Airfield (paved)','#6f42c1']};
+const NOT = ['Not landable (waypoint)','#cf222e'];
+const map = L.map('m');
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:18,attribution:'&copy; OpenStreetMap'});
+const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:19,attribution:'Esri'}).addTo(map);
+L.control.layers({'Satellite':sat,'Map':osm}).addTo(map);
+
+// Uses the same waypoint file as the app if you loaded one there, otherwise the built-in one
+const pts = [];
+for (const w of parseCup(localStorage.getItem('ld_cup') || DEFAULT_CUP)) {
+  const [label,color] = TYPES[w.style] || NOT;
+  pts.push([w.lat,w.lon]);
+  L.circleMarker([w.lat,w.lon],{radius:7,color:'#fff',weight:2,fillColor:color,fillOpacity:1,bubblingMouseEvents:false}).addTo(map)
+   .bindTooltip(w.name,{permanent:true,direction:'right',offset:[8,0]})
+   .bindPopup(`<b>${w.name}</b><br>${label}<br>Elevation ${Math.round(w.elev)} m`)
+   .on('click', e => { if (measuring){ map.closePopup(); addPoint(e.latlng, w.name); } });
+}
+map.fitBounds(pts,{padding:[30,30]});
+
+const lg = L.control({position:'bottomleft'});
+lg.onAdd = () => { const d=L.DomUtil.create('div','box'); d.innerHTML=[...Object.values(TYPES),NOT].map(([l,c])=>`<i style="background:${c}"></i>${l}`).join('<br>'); return d; };
+lg.addTo(map);
+
+/* ---- measure distance ---- */
+const RAD = Math.PI/180;
+function brg(a,b){
+  const y=Math.sin((b.lng-a.lng)*RAD)*Math.cos(b.lat*RAD);
+  const x=Math.cos(a.lat*RAD)*Math.sin(b.lat*RAD)-Math.sin(a.lat*RAD)*Math.cos(b.lat*RAD)*Math.cos((b.lng-a.lng)*RAD);
+  return (Math.atan2(y,x)/RAD+360)%360;
+}
+const fmtB = t => String(Math.round((t - DECL + 720) % 360) % 360).padStart(3,'0') + '°';
+let measuring = false, mpts = [], layer = L.layerGroup().addTo(map);
+const tools = L.control({position:'topright'});
+tools.onAdd = () => {
+  const d = L.DomUtil.create('div','tools');
+  d.innerHTML = '<button id="mBtn">📏 Measure</button><button id="uBtn" style="display:none">Undo</button><button id="cBtn" style="display:none">Clear</button><div id="total" class="box"></div>';
+  L.DomEvent.disableClickPropagation(d);
+  return d;
+};
+tools.addTo(map);
+function draw(){
+  layer.clearLayers();
+  let tot = 0;
+  if (mpts.length > 1) L.polyline(mpts.map(p=>p.ll),{color:'#ff2d2d',weight:4}).addTo(layer);
+  mpts.forEach((p,i) => {
+    L.circleMarker(p.ll,{radius:5,color:'#ff2d2d',fillColor:'#fff',fillOpacity:1,weight:3,interactive:false}).addTo(layer);
+    if (i){
+      const a = mpts[i-1].ll, d = a.distanceTo(p.ll); tot += d;
+      L.tooltip({permanent:true,direction:'center',className:'leg'})
+        .setLatLng([(a.lat+p.ll.lat)/2,(a.lng+p.ll.lng)/2])
+        .setContent(`${(d/1000).toFixed(1)} km · ${fmtB(brg(a,p.ll))}`).addTo(layer);
+    }
+  });
+  const t = document.getElementById('total');
+  t.style.display = measuring || mpts.length ? 'block' : 'none';
+  t.innerHTML = mpts.length < 2 ? 'Tap the map or a field to start' :
+    `Total ${(tot/1000).toFixed(1)} km<br><span style="font-weight:400">${mpts.length-1} leg${mpts.length>2?'s':''} · bearings magnetic (var ${DECL}°E)</span>`;
+  document.getElementById('uBtn').style.display = document.getElementById('cBtn').style.display = mpts.length ? 'block' : 'none';
+}
+function addPoint(ll, name){ mpts.push({ll: L.latLng(ll), name}); draw(); }
+map.on('click', e => { if (measuring) addPoint(e.latlng); });
+document.getElementById('mBtn').onclick = () => {
+  measuring = !measuring;
+  document.getElementById('mBtn').classList.toggle('on', measuring);
+  document.getElementById('mBtn').textContent = measuring ? '📏 Measuring — tap to stop' : '📏 Measure';
+  map.getContainer().classList.toggle('measuring', measuring);
+  draw();
+};
+document.getElementById('uBtn').onclick = () => { mpts.pop(); draw(); };
+document.getElementById('cBtn').onclick = () => { mpts = []; draw(); };
+</script></body></html>

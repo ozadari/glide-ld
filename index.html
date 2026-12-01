@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .name{font-size:min(24cqh,8.5cqw);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}
 .sub{font-size:min(19cqh,7cqw);color:var(--dim);display:flex;align-items:center;gap:2.5cqw;white-space:nowrap;font-variant-numeric:tabular-nums}
 .arr{font-size:min(15cqh,5.5cqw);color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
-.arrow{display:inline-block;color:var(--fg);transition:transform .6s}
+.sub .b{color:var(--fg);font-weight:800}
 .num{font-size:min(82cqh,40cqw);font-weight:900;line-height:1;font-variant-numeric:tabular-nums;color:var(--c);letter-spacing:-.03em;text-align:right}
 #status{flex:0 0 22%;display:flex;border-top:3px solid var(--fg);position:relative;min-height:0}
 #app.l1 #status{flex-basis:32%}
@@ -90,6 +90,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
   <div class="set"><div>Show arrival height<small>Height over field if you glide at the green L/D</small></div><div class="seg" data-k="showArr"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
   <div class="set"><div>Fields<small>Landable = CUP style 2–5</small></div><div class="seg" data-k="landOnly"><button data-v="1">Landable</button><button data-v="0">All</button></div></div>
   <div class="set"><div>Theme<small>Day = black on white, for strong sun</small></div><div class="seg" data-k="theme"><button data-v="dark">Night</button><button data-v="day">Day</button></div></div>
+  <div class="set"><div>Magnetic variation (°E)<small>Bearings are magnetic, for your compass. Israel ≈ 5. Set 0 for true.</small></div><input type="number" data-k="decl" step="0.5"></div>
   <div class="set"><div>GPS altitude offset (m)<small>Added to GPS altitude</small></div><input type="number" data-k="offset" step="1"></div>
   <div class="btns">
     <button class="btn" id="calib">Calibrate on ground at nearest field</button>
@@ -147,7 +148,7 @@ const DEFAULT_CUP = `name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc
 -----Related Tasks-----`;
 
 const $ = id => document.getElementById(id);
-const DEF = {layout:'3', sort:'near', unit:'m', margin:250, green:20, amber:30, win:30, showArr:'1', landOnly:'1', theme:'dark', offset:0};
+const DEF = {layout:'3', sort:'near', unit:'m', margin:250, green:20, amber:30, win:30, showArr:'1', landOnly:'1', theme:'dark', offset:0, decl:5};
 const S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('ld_settings') || '{}'));
 const save = () => localStorage.setItem('ld_settings', JSON.stringify(S));
 
@@ -284,9 +285,9 @@ function buildRows(){
   f.innerHTML = ''; rows = [];
   for (let i = 0; i < n; i++){
     const el = document.createElement('div'); el.className = 'row';
-    el.innerHTML = '<div class="info"><div class="name"></div><div class="sub"><span class="arrow">▲</span><span class="d"></span></div><div class="arr"></div></div><div class="num">--</div>';
+    el.innerHTML = '<div class="info"><div class="name"></div><div class="sub"><span class="b"></span><span class="d"></span></div><div class="arr"></div></div><div class="num">--</div>';
     f.appendChild(el);
-    rows.push({el, name: el.querySelector('.name'), arrow: el.querySelector('.arrow'), d: el.querySelector('.d'), arr: el.querySelector('.arr'), num: el.querySelector('.num')});
+    rows.push({el, name: el.querySelector('.name'), b: el.querySelector('.b'), d: el.querySelector('.d'), arr: el.querySelector('.arr'), num: el.querySelector('.num')});
   }
   $('app').className = 'l' + n;
 }
@@ -322,7 +323,7 @@ function render(){
   else if (c.climb != null){ cv.textContent = (c.climb >= 0 ? '+' : '') + c.climb.toFixed(1); cv.classList.add('up'); $('cldLbl').textContent = 'CLIMB m/s'; }
   else { cv.textContent = c.ld > 99 ? '99+' : Math.round(c.ld); $('cldLbl').textContent = 'L/D'; }
 
-  if (!last){ rows.forEach(r => { r.el.className = 'row'; r.name.textContent = ''; r.d.textContent = ''; r.arr.textContent = ''; r.num.textContent = '--'; r.arrow.style.visibility = 'hidden'; }); return; }
+  if (!last){ rows.forEach(r => { r.el.className = 'row'; r.name.textContent = ''; r.d.textContent = ''; r.arr.textContent = ''; r.num.textContent = '--'; r.b.textContent = ''; }); return; }
 
   const green = Number(S.green), amber = Number(S.amber), margin = Number(S.margin);
   let list = WPS.filter(w => S.landOnly === '0' || landable(w)).map(w => {
@@ -343,7 +344,7 @@ function render(){
 
   rows.forEach((r, i) => {
     const x = list[i];
-    if (!x){ r.el.className = 'row'; r.name.textContent = ''; r.d.textContent = ''; r.arr.textContent = ''; r.num.textContent = ''; r.arrow.style.visibility = 'hidden'; return; }
+    if (!x){ r.el.className = 'row'; r.name.textContent = ''; r.d.textContent = ''; r.arr.textContent = ''; r.num.textContent = ''; r.b.textContent = ''; return; }
     let cls = 'r', txt;
     if (x.req == null) { txt = '--'; cls = ''; }
     else if (!isFinite(x.req)) txt = '✕';
@@ -352,8 +353,7 @@ function render(){
     r.num.textContent = txt;
     r.name.textContent = x.w.name;
     r.d.textContent = fmtDist(x.d) + ' km';
-    if (track != null){ r.arrow.style.visibility = 'visible'; r.arrow.style.transform = 'rotate(' + relAng(x.b - track) + 'deg)'; }
-    else r.arrow.style.visibility = 'hidden';
+    r.b.textContent = String(Math.round((x.b - Number(S.decl || 0) + 720) % 360) % 360).padStart(3, '0') + '°';
     r.arr.textContent = (S.showArr === '1' && x.arrH != null) ? 'arr ' + (x.arrH >= 0 ? '+' : '') + fmtAlt(x.arrH) + ' ' + S.unit + ' @' + green : '';
   });
 }
@@ -370,7 +370,7 @@ function syncSettings(){
   const n = WPS.filter(landable).length;
   $('info').innerHTML = `Waypoint file: <b>${cupName}</b> — ${WPS.length} points, ${n} landable.<br>` +
     `Big number = required L/D = distance ÷ (altitude − field elevation − arrival margin). ✕ = below margin.<br>` +
-    `Arrow = direction to the field relative to your track. Current L/D is over the ground, so it already includes wind.<br>` +
+    `Degrees = magnetic bearing from you to the field (the course to fly). Current L/D is over the ground, so it already includes wind.<br>` +
     `Screen lock: ${'wakeLock' in navigator ? 'supported' : 'NOT supported in this browser'}.`;
 }
 document.querySelectorAll('.seg').forEach(seg => seg.addEventListener('click', e => {

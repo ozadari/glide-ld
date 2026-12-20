@@ -7,7 +7,7 @@
 .box{background:#fff;padding:8px 10px;border-radius:8px;font-size:13px;line-height:1.6;box-shadow:0 1px 4px #0004}
 .box i{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .tools{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
-.tools button{font-size:15px;font-weight:700;padding:9px 14px;border-radius:8px;border:0;background:#fff;box-shadow:0 1px 4px #0004;cursor:pointer}
+.tools button,.tools a{font-size:15px;font-weight:700;padding:9px 14px;border-radius:8px;border:0;background:#fff;box-shadow:0 1px 4px #0004;cursor:pointer;color:#000;text-decoration:none}
 .tools button.on{background:#cf222e;color:#fff}
 #total{font-size:15px;font-weight:700;display:none}
 .leg{background:#000c;color:#fff;border:0;font-weight:700;font-size:12px;box-shadow:none;padding:2px 6px}
@@ -126,7 +126,7 @@ let measuring = false, mpts = [], layer = L.layerGroup().addTo(map);
 const tools = L.control({position:'topright'});
 tools.onAdd = () => {
   const d = L.DomUtil.create('div','tools');
-  d.innerHTML = '<button id="mBtn">📏 Measure</button><button id="uBtn" style="display:none">Undo</button><button id="cBtn" style="display:none">Clear</button><div id="total" class="box"></div>';
+  d.innerHTML = '<a href="./">← Glide L/D</a><button id="mBtn">📏 Measure</button><button id="uBtn" style="display:none">Undo</button><button id="cBtn" style="display:none">Clear</button><div id="total" class="box"></div>';
   L.DomEvent.disableClickPropagation(d);
   return d;
 };

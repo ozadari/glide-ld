@@ -51,7 +51,12 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
 .set small{display:block;color:var(--dim);font-size:13px}
 .seg{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .seg button,.btn{font-size:17px;padding:10px 14px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--fg);min-width:48px}
-.seg button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.seg button.on,.chip.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+a.btn{text-decoration:none;display:inline-block}
+#pick{display:flex;flex-wrap:wrap;gap:8px;padding:12px 0 6px;border-bottom:1px solid var(--line)}
+.chip{font-size:16px;padding:9px 12px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--dim)}
+.chip.on{font-weight:700}
+.picktools{display:flex;gap:6px}
 .set input[type=number]{width:96px;font-size:20px;padding:8px;border-radius:10px;border:2px solid var(--line);background:transparent;color:var(--fg);text-align:center}
 .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
 #close{position:sticky;top:0;float:right;font-size:20px;font-weight:800;background:var(--fg);color:var(--bg);border:0;border-radius:10px;padding:10px 18px}
@@ -89,6 +94,8 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
   <div class="set"><div>Current L/D averaging (s)</div><input type="number" data-k="win" min="10" max="120" step="5"></div>
   <div class="set"><div>Show arrival height<small>Height over field if you glide at the green L/D</small></div><div class="seg" data-k="showArr"><button data-v="1">On</button><button data-v="0">Off</button></div></div>
   <div class="set"><div>Fields<small>Landable = CUP style 2–5</small></div><div class="seg" data-k="landOnly"><button data-v="1">Landable</button><button data-v="0">All</button></div></div>
+  <div class="set"><div>Fields shown<small id="pickCount"></small></div><div class="picktools"><button class="btn" id="allOn">All on</button><button class="btn" id="allOff">All off</button></div></div>
+  <div id="pick"></div>
   <div class="set"><div>Theme<small>Day = black on white, for strong sun</small></div><div class="seg" data-k="theme"><button data-v="dark">Night</button><button data-v="day">Day</button></div></div>
   <div class="set"><div>Magnetic variation (°E)<small>Bearings are magnetic, for your compass. Israel ≈ 5. Set 0 for true.</small></div><input type="number" data-k="decl" step="0.5"></div>
   <div class="set"><div>GPS altitude offset (m)<small>Added to GPS altitude</small></div><input type="number" data-k="offset" step="1"></div>
@@ -97,6 +104,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:
     <button class="btn" id="loadCup">Load .CUP file</button>
     <button class="btn" id="resetCup">Use built-in file</button>
     <button class="btn" id="demo">Demo flight: OFF</button>
+    <a class="btn" href="map.html">Open fields map</a>
   </div>
   <input type="file" id="cupFile" accept=".cup,.CUP,text/plain,*/*" hidden>
   <div id="info"></div>
@@ -148,7 +156,7 @@ const DEFAULT_CUP = `name,code,country,lat,lon,elev,style,rwdir,rwlen,freq,desc
 -----Related Tasks-----`;
 
 const $ = id => document.getElementById(id);
-const DEF = {layout:'3', sort:'near', unit:'m', margin:250, green:20, amber:30, win:30, showArr:'1', landOnly:'1', theme:'dark', offset:0, decl:5};
+const DEF = {layout:'3', sort:'near', unit:'m', margin:250, green:20, amber:30, win:30, showArr:'1', landOnly:'1', theme:'dark', offset:0, decl:5, enabled:null};
 const S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('ld_settings') || '{}'));
 const save = () => localStorage.setItem('ld_settings', JSON.stringify(S));
 
@@ -190,6 +198,10 @@ function parseCup(text){
 let cupName = localStorage.getItem('ld_cupName') || DEFAULT_CUP_NAME;
 let WPS = parseCup(localStorage.getItem('ld_cup') || DEFAULT_CUP);
 const landable = w => w.style >= 2 && w.style <= 5;
+/* Closed list of fields: S.enabled = null (all on) or an array of waypoint names that are on */
+const isOn = w => !Array.isArray(S.enabled) || S.enabled.includes(w.name);
+const pool = () => WPS.filter(w => S.landOnly === '0' || landable(w));   // fields the picker offers
+const active = () => pool().filter(isOn);                                 // fields the rows may use
 
 /* ---------- geo ---------- */
 const RAD = Math.PI / 180, R = 6371000;
@@ -313,6 +325,7 @@ function render(){
   else if (started && !last) banner('WAITING FOR GPS');
   else if (last && now - last.t > 6000) banner('NO GPS ' + Math.round((now - last.t) / 1000) + 's');
   else if (last && last.alt == null) banner('NO GPS ALTITUDE');
+  else if (!active().length) banner('NO FIELDS ON - OPEN SETTINGS');
   else banner(demoOn ? 'DEMO' : '');
   $('altLbl').textContent = 'ALT ' + S.unit;
   $('alt').textContent = last && last.alt != null ? fmtAlt(last.alt) : '----';
@@ -326,7 +339,7 @@ function render(){
   if (!last){ rows.forEach(r => { r.el.className = 'row'; r.name.textContent = ''; r.d.textContent = ''; r.arr.textContent = ''; r.num.textContent = '--'; r.b.textContent = ''; }); return; }
 
   const green = Number(S.green), amber = Number(S.amber), margin = Number(S.margin);
-  let list = WPS.filter(w => S.landOnly === '0' || landable(w)).map(w => {
+  let list = active().map(w => {
     const d = dist(last.lat, last.lon, w.lat, w.lon), b = brg(last.lat, last.lon, w.lat, w.lon);
     const h = last.alt == null ? null : last.alt - w.elev - margin;
     const req = h == null ? null : (h > 0 ? d / h : Infinity);
@@ -334,7 +347,7 @@ function render(){
   });
   const byDist = (a, b) => a.d - b.d, byReq = (a, b) => (a.req ?? 1e9) - (b.req ?? 1e9) || a.d - b.d;
   if (S.sort === 'easy') list.sort(byReq);
-  else if (S.sort === 'ahead' && track != null){
+  else if (S.sort === 'ahead' && track != null && list.length){
     const best = [...list].sort(byReq)[0];
     const rest = list.filter(x => x !== best);
     const ahead = rest.filter(x => Math.abs(relAng(x.b - track)) <= 60).sort(byDist);
@@ -364,7 +377,33 @@ function applyTheme(){
   document.body.classList.toggle('day', S.theme === 'day');
   document.querySelector('meta[name=theme-color]').content = S.theme === 'day' ? '#ffffff' : '#000000';
 }
+function renderPick(){
+  const p = pool().slice().sort((a, b) => a.name.localeCompare(b.name, undefined, {sensitivity: 'base'}));
+  $('pick').innerHTML = '';
+  for (const w of p){
+    const b = document.createElement('button');
+    b.className = 'chip' + (isOn(w) ? ' on' : ''); b.textContent = w.name; b.dataset.n = w.name;
+    $('pick').appendChild(b);
+  }
+  $('pickCount').textContent = `${p.filter(isOn).length} of ${p.length} on. Rows show only fields that are on.`;
+  updStartInfo();
+}
+function setEnabled(v){ S.enabled = v; save(); renderPick(); render(); }
+$('pick').addEventListener('click', e => {
+  const b = e.target.closest('.chip'); if (!b) return;
+  const cur = Array.isArray(S.enabled) ? S.enabled.slice() : [...new Set(WPS.map(w => w.name))];
+  const i = cur.indexOf(b.dataset.n);
+  if (i >= 0) cur.splice(i, 1); else cur.push(b.dataset.n);
+  setEnabled(cur);
+});
+$('allOn').onclick = () => setEnabled(null);
+$('allOff').onclick = () => setEnabled([]);
+function updStartInfo(){
+  const a = active().length, p = pool().length;
+  $('startInfo').textContent = `${cupName}: ${a === p ? p + ' fields on' : a + ' of ' + p + ' fields on'}.`;
+}
 function syncSettings(){
+  renderPick();
   document.querySelectorAll('.seg').forEach(seg => seg.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(S[seg.dataset.k]) === b.dataset.v)));
   document.querySelectorAll('#settings input[type=number]').forEach(inp => inp.value = S[inp.dataset.k]);
   const n = WPS.filter(landable).length;
@@ -403,14 +442,14 @@ $('cupFile').onchange = async e => {
   const text = await f.text(), w = parseCup(text);
   if (!w.length){ alert('No waypoints found in this file.'); return; }
   localStorage.setItem('ld_cup', text); localStorage.setItem('ld_cupName', f.name);
-  WPS = w; cupName = f.name; syncSettings(); render();
+  WPS = w; cupName = f.name; S.enabled = null; save(); syncSettings(); render();
 };
 $('resetCup').onclick = () => {
   localStorage.removeItem('ld_cup'); localStorage.removeItem('ld_cupName');
-  WPS = parseCup(DEFAULT_CUP); cupName = DEFAULT_CUP_NAME; syncSettings(); render();
+  WPS = parseCup(DEFAULT_CUP); cupName = DEFAULT_CUP_NAME; S.enabled = null; save(); syncSettings(); render();
 };
 
-$('startInfo').textContent = `${cupName}: ${WPS.filter(landable).length} landable fields loaded.`;
+updStartInfo();
 applyTheme(); buildRows(); render();
 
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost'))
